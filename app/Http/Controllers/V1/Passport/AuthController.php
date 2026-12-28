@@ -182,6 +182,12 @@ class AuthController extends Controller
 
     public function token2Login(Request $request)
     {
+        $request->validate([
+            'token' => 'nullable|string',
+            'verify' => ['sometimes', 'required', 'string', 'regex:/\A[a-f0-9]{32}\z/'],
+            'redirect' => 'nullable|string'
+        ]);
+
         if ($request->input('token')) {
             $redirect = '/#/login?verify=' . $request->input('token') . '&redirect=' . ($request->input('redirect') ? $request->input('redirect') : 'dashboard');
             if (config('v2board.app_url')) {
@@ -263,6 +269,10 @@ class AuthController extends Controller
         $user = User::where('email', $email)->first();
         if (!$user) {
             abort(500, __('This email is not registered in the system'));
+        }
+        // 数据库排序规则会把 á/a 等视为相等，必须按字节确认是同一个邮箱
+        if (strtolower($user->email) !== $cacheKeyEmail) {
+            abort(500, __('Incorrect email verification code'));
         }
         $user->password      = password_hash($password, PASSWORD_DEFAULT);
         $user->password_algo = null;
